@@ -255,11 +255,11 @@ entexit_pairs:
 
 The split maps label the two halves `Ent` and `Exit`, while retaining the
 configured sample names in output data and filenames. Ratio and peak-area maps
-also produce separate entrance and exit cross-section plots at **Y = 10 µm**.
-These plot the map value against **X/R (µm)**, with the value (for example,
-`Ratio`) on the vertical axis. The current cross-section selection includes
-points within ±0.5 µm of Y = 10; the plot is omitted if no matching data is
-available.
+also produce separate entrance and exit cross-section plots. At each X, the
+cross-section averages the values of the four pixels whose Y coordinates are
+closest to **Y = 10 µm**. The plot uses **X** on the horizontal axis and the map
+value (for example, `Ratio`) on the vertical axis, with no value-based point
+coloring or colorbar.
 
 The split map and Exit − Ent difference map are saved as before. Cross-section
 outputs use filenames ending in `_xsect_y10_ent` and `_xsect_y10_exit`.

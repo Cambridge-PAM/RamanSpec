@@ -45,7 +45,6 @@ from src.visualisation.mapping import (
     plot_map,
     plot_split_map,
     build_difference_map,
-    extract_cross_section_at_y,
     plot_cross_section,
 )
 
@@ -728,8 +727,6 @@ elif analysis_type == "positional_entexit":
                 y_value=10,
                 title=f"{title.replace(chr(10), ' ')} - {ent_label_short} (Y=10)",
                 label=label,
-                vmin=vmin,
-                vmax=vmax,
             )
             if fig_xsect_ent:
                 save_plot(
@@ -745,8 +742,6 @@ elif analysis_type == "positional_entexit":
                 y_value=10,
                 title=f"{title.replace(chr(10), ' ')} - {exit_label_short} (Y=10)",
                 label=label,
-                vmin=vmin,
-                vmax=vmax,
             )
             if fig_xsect_exit:
                 save_plot(
