@@ -45,6 +45,8 @@ from src.visualisation.mapping import (
     plot_map,
     plot_split_map,
     build_difference_map,
+    extract_cross_section_at_y,
+    plot_cross_section,
 )
 
 # -----------------------
@@ -674,6 +676,18 @@ elif analysis_type == "positional_entexit":
         def peaks_of(labels):
             return df_peaks[df_peaks["Sample"].isin(labels)]
 
+        def extract_label_suffix(name):
+            """Extract 'Ent' or 'Exit' from names like 'TEP_Ent' or 'TEP_Exit'."""
+            if name.endswith("_Ent"):
+                return "Ent"
+            elif name.endswith("_Exit"):
+                return "Exit"
+            else:
+                return name
+
+        ent_label_short = extract_label_suffix(ent_name)
+        exit_label_short = extract_label_suffix(exit_name)
+
         def emit(
             map_ent, map_exit, title, label, plot_type, vmin=None, vmax=None, pdf=False
         ):
@@ -684,8 +698,8 @@ elif analysis_type == "positional_entexit":
                 map_exit,
                 title=title,
                 label=label,
-                lower_name=ent_name,
-                upper_name=exit_name,
+                lower_name=ent_label_short,
+                upper_name=exit_label_short,
                 cmap=split_cmap,
                 vmin=vmin,
                 vmax=vmax,
@@ -708,6 +722,41 @@ elif analysis_type == "positional_entexit":
                     ),
                 )
 
+            # Cross-section at Y=10
+            fig_xsect_ent = plot_cross_section(
+                map_ent,
+                y_value=10,
+                title=f"{title.replace(chr(10), ' ')} - {ent_label_short} (Y=10)",
+                label=label,
+                vmin=vmin,
+                vmax=vmax,
+            )
+            if fig_xsect_ent:
+                save_plot(
+                    fig_xsect_ent,
+                    experiment_name,
+                    f"{pair_name}__{plot_type}_xsect_y10_{ent_label_short.lower()}",
+                    pdf=pdf,
+                    data=map_data_frame(map_ent, coord, label),
+                )
+
+            fig_xsect_exit = plot_cross_section(
+                map_exit,
+                y_value=10,
+                title=f"{title.replace(chr(10), ' ')} - {exit_label_short} (Y=10)",
+                label=label,
+                vmin=vmin,
+                vmax=vmax,
+            )
+            if fig_xsect_exit:
+                save_plot(
+                    fig_xsect_exit,
+                    experiment_name,
+                    f"{pair_name}__{plot_type}_xsect_y10_{exit_label_short.lower()}",
+                    pdf=pdf,
+                    data=map_data_frame(map_exit, coord, label),
+                )
+
             # Separate Exit - Ent difference map on a symmetric diverging scale
             diff = build_difference_map(map_exit, map_ent)
             if len(diff) == 0:
@@ -718,8 +767,8 @@ elif analysis_type == "positional_entexit":
             lim = float(np.max(np.abs(finite)))
             fig_diff = plot_map(
                 diff,
-                title=f"{title}\nDifference ({exit_name} − {ent_name})",
-                label=f"{label} ({exit_name} − {ent_name})",
+                title=f"{title}\nDifference ({exit_label_short} − {ent_label_short})",
+                label=f"{label} ({exit_label_short} − {ent_label_short})",
                 cmap=diff_cmap,
                 plotmode="pixel",
                 coord_type=coord,

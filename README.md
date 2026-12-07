@@ -241,6 +241,52 @@ Outputs include:
 - Table of ratios
 - Comparison plots
 
+## Positional entrance/exit maps
+
+Set `analysistype: 'positional_entexit'` and define the entrance/exit sample
+pairs in `entexit_pairs`. For example:
+
+```yaml
+analysistype: 'positional_entexit'
+entexit_pairs:
+  - ['TEP_Ent', 'TEP_Exit']
+  - ['MEP_Ent', 'MEP_Exit']
+```
+
+The split maps label the two halves `Ent` and `Exit`, while retaining the
+configured sample names in output data and filenames. Ratio and peak-area maps
+also produce separate entrance and exit cross-section plots at **Y = 10 µm**.
+These plot the map value against **X/R (µm)**, with the value (for example,
+`Ratio`) on the vertical axis. The current cross-section selection includes
+points within ±0.5 µm of Y = 10; the plot is omitted if no matching data is
+available.
+
+The split map and Exit − Ent difference map are saved as before. Cross-section
+outputs use filenames ending in `_xsect_y10_ent` and `_xsect_y10_exit`.
+Configure the pairs and ratios in `config/config-publication.yaml` for the
+publication analysis workflow.
+
+### Processing and interpretation
+
+Each map pixel is processed independently. Depending on the `processing`
+settings, the pipeline crops map edges, corrects the baseline, normalizes each
+spectrum, and optionally smooths it before fitting Voigt peaks in the
+configured peak ranges. Peak-area ratios are calculated per pixel from the
+fitted peak areas.
+
+The raw spectrum's integrated intensity is checked against
+`peaks.intensity_threshold`. A ratio is recorded as zero if the signal is
+below this threshold, either peak is not matched within `peaks.tolerance`, the
+denominator is zero or non-finite, or the ratio magnitude exceeds 100. Treat
+these zeros as invalid/missing measurements, not as measured zero ratios.
+
+Split maps show the entrance in the bottom-left and exit in the top-right,
+using a shared color scale. Difference maps show Exit − Ent on a symmetric
+scale centered at zero, using pixels present in both maps. The maps are
+compared by grid position and assume matching grids; they are not registered
+or statistically compared. `positional_entexit` requires 2D spatial data, not
+line scans.
+
 # 👤 Author
 
 Tom Williamson

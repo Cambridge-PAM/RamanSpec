@@ -610,3 +610,101 @@ def build_intensity_map(dfsubset):
     # Convert records to numpy array and return
     map_data = np.array(records)
     return map_data, coord_type
+
+
+def extract_cross_section_at_y(map_data, y_value, tolerance=0.5):
+    """
+    Extract a cross-section from a 2D map at a specific Y (or Z) value.
+
+    Parameters:
+        map_data (np.array): Array of [x, y, value] records (2D positional data only)
+        y_value (float): The Y coordinate value to slice at
+        tolerance (float): Tolerance for matching the Y value
+
+    Returns:
+        np.array: Array of [x, value] pairs for the cross-section, sorted by x
+        bool: True if data was found, False otherwise
+    """
+    if (
+        map_data is None
+        or len(map_data) == 0
+        or map_data.ndim != 2
+        or map_data.shape[1] < 3
+    ):
+        return np.array([]), False
+
+    # Extract data close to the target y_value
+    y_col = map_data[:, 1]
+    mask = np.abs(y_col - y_value) <= tolerance
+
+    if not np.any(mask):
+        return np.array([]), False
+
+    cross_data = map_data[mask, [0, 2]]  # [x, value]
+    cross_data = cross_data[np.argsort(cross_data[:, 0])]  # Sort by x
+
+    return cross_data, True
+
+
+def plot_cross_section(
+    map_data,
+    y_value=10,
+    title="Cross-section",
+    label="Ratio",
+    tolerance=0.5,
+    cmap="viridis",
+    vmin=None,
+    vmax=None,
+):
+    """
+    Plot a 1D cross-section from a 2D map at a specific Y (or Z) value.
+
+    Parameters:
+        map_data (np.array): Array of [x, y, value] records (2D positional data only)
+        y_value (float): The Y coordinate value to slice at
+        title (str): Plot title
+        label (str): Y-axis label
+        tolerance (float): Tolerance for matching the Y value
+        cmap (str): Colormap name
+        vmin, vmax (float): Color scale limits
+
+    Returns:
+        fig: Matplotlib figure object, or None if no data found
+    """
+    cross_data, found = extract_cross_section_at_y(map_data, y_value, tolerance)
+
+    if not found or len(cross_data) == 0:
+        print(f"{title}: ⚠️ No data found at Y={y_value}")
+        return None
+
+    x = cross_data[:, 0]
+    z = cross_data[:, 1]
+
+    # Remove NaNs
+    valid = ~np.isnan(z)
+    x, z = x[valid], z[valid]
+
+    if len(z) == 0:
+        print(f"{title}: ⚠️ No valid values in cross-section")
+        return None
+
+    if vmin is None:
+        vmin = np.nanmin(z)
+    if vmax is None:
+        vmax = np.nanmax(z)
+
+    fig = plt.figure(figsize=(10, 6))
+    ax = fig.add_subplot(111)
+
+    # Create color gradient based on values
+    scatter = ax.scatter(
+        x, z, c=z, cmap=cmap, s=100, edgecolors="k", linewidth=0.5, vmin=vmin, vmax=vmax
+    )
+    plt.colorbar(scatter, ax=ax, label=label)
+
+    ax.set_xlabel("X/R (µm)")
+    ax.set_ylabel(label)
+    ax.set_title(f"{title}\n(Y={y_value:.1f} µm, ±{tolerance:.1f} µm tolerance)")
+
+    plt.tight_layout()
+    return fig
