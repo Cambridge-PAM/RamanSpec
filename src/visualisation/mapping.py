@@ -622,7 +622,7 @@ def extract_cross_section_at_y(map_data, y_value, n_pixels=4):
         n_pixels (int): Number of nearest Y pixels to average at each X
 
     Returns:
-        np.array: Array of [x, mean_value] pairs, sorted by x
+        np.array: Array of [x, mean_value, standard_error] rows, sorted by x
         bool: True if data was found, False otherwise
     """
     if (
@@ -643,7 +643,12 @@ def extract_cross_section_at_y(map_data, y_value, n_pixels=4):
         values = x_data[nearest, 2]
         finite_values = values[np.isfinite(values)]
         mean_value = np.mean(finite_values) if len(finite_values) else np.nan
-        cross_section.append([x_value, mean_value])
+        standard_error = (
+            np.std(finite_values, ddof=1) / np.sqrt(len(finite_values))
+            if len(finite_values) > 1
+            else np.nan
+        )
+        cross_section.append([x_value, mean_value, standard_error])
 
     return np.asarray(cross_section), True
 
@@ -674,10 +679,11 @@ def plot_cross_section(
 
     x = cross_data[:, 0]
     z = cross_data[:, 1]
+    standard_error = cross_data[:, 2]
 
     # Remove NaNs
     valid = ~np.isnan(z)
-    x, z = x[valid], z[valid]
+    x, z, standard_error = x[valid], z[valid], standard_error[valid]
 
     if len(z) == 0:
         print(f"{title}: ⚠️ No valid values in cross-section")
@@ -686,7 +692,15 @@ def plot_cross_section(
     fig = plt.figure(figsize=(10, 6))
     ax = fig.add_subplot(111)
 
-    ax.plot(x, z, marker="o", color="black")
+    ax.errorbar(
+        x,
+        z,
+        yerr=standard_error,
+        marker="o",
+        color="black",
+        ecolor="black",
+        capsize=3,
+    )
     ax.set_xlabel("X")
     ax.set_ylabel(label)
     ax.set_title(f"{title}\nMean of 4 nearest Y pixels to {y_value:.1f} µm")

@@ -259,7 +259,8 @@ also produce separate entrance and exit cross-section plots. At each X, the
 cross-section averages the values of the four pixels whose Y coordinates are
 closest to **Y = 10 µm**. The plot uses **X** on the horizontal axis and the map
 value (for example, `Ratio`) on the vertical axis, with no value-based point
-coloring or colorbar.
+coloring or colorbar. Error bars show the standard error of the mean across the
+selected pixels at each X.
 
 The split map and Exit − Ent difference map are saved as before. Cross-section
 outputs use filenames ending in `_xsect_y10_ent` and `_xsect_y10_exit`.

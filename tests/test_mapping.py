@@ -58,4 +58,10 @@ def test_extract_cross_section_at_y_averages_four_nearest_pixels_per_x():
     cross_section, found = extract_cross_section_at_y(map_data, y_value=10.0)
 
     assert found
-    assert np.allclose(cross_section, [[1.0, 5.0], [2.0, 15.0], [3.0, 15.0]])
+    assert np.allclose(cross_section[:, :2], [[1.0, 5.0], [2.0, 15.0], [3.0, 15.0]])
+    expected_standard_errors = [
+        np.std([2.0, 4.0, 6.0, 8.0], ddof=1) / np.sqrt(4),
+        np.std([12.0, 14.0, 16.0, 18.0], ddof=1) / np.sqrt(4),
+        np.std([10.0, 20.0], ddof=1) / np.sqrt(2),
+    ]
+    assert np.allclose(cross_section[:, 2], expected_standard_errors)
