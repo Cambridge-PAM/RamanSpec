@@ -725,7 +725,7 @@ elif analysis_type == "positional_entexit":
             fig_xsect_ent = plot_cross_section(
                 map_ent,
                 y_value=10,
-                title=f"{title.replace(chr(10), ' ')} - {ent_label_short} (Y=10)",
+                title=f"{title}\n{ent_label_short} (Y=10)",
                 label=label,
             )
             if fig_xsect_ent:
@@ -734,13 +734,14 @@ elif analysis_type == "positional_entexit":
                     experiment_name,
                     f"{pair_name}__{plot_type}_xsect_y10_{ent_label_short.lower()}",
                     pdf=pdf,
+                    tight_bbox=False,
                     data=map_data_frame(map_ent, coord, label),
                 )
 
             fig_xsect_exit = plot_cross_section(
                 map_exit,
                 y_value=10,
-                title=f"{title.replace(chr(10), ' ')} - {exit_label_short} (Y=10)",
+                title=f"{title}\n{exit_label_short} (Y=10)",
                 label=label,
             )
             if fig_xsect_exit:
@@ -749,6 +750,7 @@ elif analysis_type == "positional_entexit":
                     experiment_name,
                     f"{pair_name}__{plot_type}_xsect_y10_{exit_label_short.lower()}",
                     pdf=pdf,
+                    tight_bbox=False,
                     data=map_data_frame(map_exit, coord, label),
                 )
 
@@ -769,6 +771,7 @@ elif analysis_type == "positional_entexit":
                 coord_type=coord,
                 vmin=-lim,
                 vmax=lim,
+                x_pixel_coordinates=np.unique(map_ent[:, 0]),
             )
             if fig_diff:
                 save_plot(

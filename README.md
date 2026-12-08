@@ -262,8 +262,11 @@ value (for example, `Ratio`) on the vertical axis, with no value-based point
 coloring or colorbar. Error bars show the standard error of the mean across the
 selected pixels at each X.
 
-The split map and Exit − Ent difference map are saved as before. Cross-section
-outputs use filenames ending in `_xsect_y10_ent` and `_xsect_y10_exit`.
+The split maps, difference maps and square cross-section plots use the same
+physical X-coordinate scale in µm. Split maps retain pixel indices on the
+vertical axis and require matching entrance and exit X coordinates.
+Cross-section outputs use filenames ending in `_xsect_y10_ent` and
+`_xsect_y10_exit`.
 Configure the pairs and ratios in `config/config-publication.yaml` for the
 publication analysis workflow.
 

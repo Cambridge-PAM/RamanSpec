@@ -12,6 +12,7 @@ def save_plot(
     file_prefix=None,
     data=None,
     pdf=False,
+    tight_bbox=True,
 ):
 
     # Create experiment-specific subfolder
@@ -26,7 +27,7 @@ def save_plot(
 
     filepath = output_folder / filename
 
-    fig.savefig(filepath, dpi=300, bbox_inches="tight")
+    fig.savefig(filepath, dpi=300, bbox_inches="tight" if tight_bbox else None)
 
     if pdf:
         # Titles are left off the PDF; layout is re-tightened so no gap remains

@@ -172,6 +172,7 @@ def plot_map(
     vmin=None,
     vmax=None,
     depth_direction="positive",
+    x_pixel_coordinates=None,
 ):
     if map_data is None or len(map_data) == 0:
         print(title, " : ⚠️ No positional data available")
@@ -251,7 +252,11 @@ def plot_map(
     # =====================================================
     elif plotmode == "pixel":
         ax = fig.add_subplot(111)
-        x_unique = np.sort(np.unique(x))
+        x_unique = (
+            np.asarray(x_pixel_coordinates)
+            if x_pixel_coordinates is not None
+            else np.sort(np.unique(x))
+        )
         y_unique = np.sort(np.unique(y))
         nx = len(x_unique)
         ny = len(y_unique)
@@ -260,15 +265,26 @@ def plot_map(
             ix = np.where(x_unique == xi)[0][0]
             iy = np.where(y_unique == yi)[0][0]
             Z[iy, ix] = zi
-        im = ax.imshow(
-            Z,
-            extent=(x_unique.min(), x_unique.max(), y_unique.min(), y_unique.max()),
-            origin="lower",
-            cmap=cmap,
-            aspect="equal",
-            vmin=vmin,
-            vmax=vmax,
-        )
+        if x_pixel_coordinates is None:
+            im = ax.imshow(
+                Z,
+                extent=(x_unique.min(), x_unique.max(), y_unique.min(), y_unique.max()),
+                origin="lower",
+                cmap=cmap,
+                aspect="equal",
+                vmin=vmin,
+                vmax=vmax,
+            )
+        else:
+            im = ax.pcolormesh(
+                _pixel_edges(x_unique),
+                _pixel_edges(y_unique),
+                Z,
+                cmap=cmap,
+                vmin=vmin,
+                vmax=vmax,
+            )
+            ax.set_aspect("equal")
         plt.colorbar(im, ax=ax, label=label)
 
     # =====================================================
@@ -375,6 +391,21 @@ def plot_map(
 # -------------------------------------------------
 # SPLIT (ENTRANCE / EXIT) MAP
 # -------------------------------------------------
+def _pixel_edges(coordinates):
+    """Return pixel boundaries from sorted pixel-center coordinates."""
+    coordinates = np.asarray(coordinates)
+    if len(coordinates) == 1:
+        return np.array([coordinates[0] - 0.5, coordinates[0] + 0.5])
+    midpoints = (coordinates[:-1] + coordinates[1:]) / 2
+    return np.concatenate(
+        (
+            [coordinates[0] - (midpoints[0] - coordinates[0])],
+            midpoints,
+            [coordinates[-1] + (coordinates[-1] - midpoints[-1])],
+        )
+    )
+
+
 def _map_to_grid(map_data):
     """Convert [x, y, value] records to a (ny, nx) grid, row 0 = lowest y."""
     x, y, z = map_data[:, 0], map_data[:, 1], map_data[:, -1]
@@ -429,6 +460,12 @@ def plot_split_map(
         )
         return None
 
+    x_lower = np.unique(map_lower[:, 0])
+    x_upper = np.unique(map_upper[:, 0])
+    if not np.array_equal(x_lower, x_upper):
+        print(title, " : ⚠️ X coordinates differ; skipping split map")
+        return None
+
     ny, nx = grid_lower.shape
     rows = np.arange(ny)[:, None] / max(ny - 1, 1)
     cols = np.arange(nx)[None, :] / max(nx - 1, 1)
@@ -447,19 +484,21 @@ def plot_split_map(
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111)
-    im = ax.imshow(
+    x_edges = _pixel_edges(x_lower)
+    im = ax.pcolormesh(
+        x_edges,
+        np.arange(ny + 1) - 0.5,
         combined,
-        origin="upper",
         cmap=cmap,
-        aspect="equal",
         vmin=vmin,
         vmax=vmax,
-        extent=(-0.5, nx - 0.5, ny - 0.5, -0.5),
     )
+    ax.invert_yaxis()
+    ax.set_box_aspect(ny / nx)
     plt.colorbar(im, ax=ax, label=label)
     # White gap along the top-left to bottom-right diagonal separating the triangles
     ax.plot(
-        [-0.5, nx - 0.5],
+        [x_edges[0], x_edges[-1]],
         [-0.5, ny - 0.5],
         color="white",
         linewidth=20,
@@ -490,7 +529,7 @@ def plot_split_map(
         va="top",
         **label_style,
     )
-    ax.set_xlabel("Pixel (X / R index)")
+    ax.set_xlabel("X / R (µm)")
     ax.set_ylabel("Pixel (Y / Z index)")
     ax.set_title(title)
     plt.tight_layout()
@@ -689,7 +728,7 @@ def plot_cross_section(
         print(f"{title}: ⚠️ No valid values in cross-section")
         return None
 
-    fig = plt.figure(figsize=(10, 6))
+    fig = plt.figure(figsize=(8, 8))
     ax = fig.add_subplot(111)
 
     ax.errorbar(
@@ -703,7 +742,10 @@ def plot_cross_section(
     )
     ax.set_xlabel("X")
     ax.set_ylabel(label)
-    ax.set_title(f"{title}\nMean of 4 nearest Y pixels to {y_value:.1f} µm")
+    x_edges = _pixel_edges(np.unique(map_data[:, 0]))
+    ax.set_xlim(x_edges[0], x_edges[-1])
+    ax.set_box_aspect(1)
+    ax.set_title(f"{title}\nMean of 4 nearest Y pixels\nto {y_value:.1f} µm")
 
     plt.tight_layout()
     return fig

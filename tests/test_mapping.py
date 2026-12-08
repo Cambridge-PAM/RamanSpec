@@ -1,9 +1,16 @@
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
+from PIL import Image
 
+from src.visualisation.save import save_plot
 from src.visualisation.mapping import (
+    build_difference_map,
     build_ratio_map_from_df,
     extract_cross_section_at_y,
+    plot_cross_section,
+    plot_map,
+    plot_split_map,
 )
 
 
@@ -65,3 +72,61 @@ def test_extract_cross_section_at_y_averages_four_nearest_pixels_per_x():
         np.std([10.0, 20.0], ddof=1) / np.sqrt(2),
     ]
     assert np.allclose(cross_section[:, 2], expected_standard_errors)
+
+
+def test_cross_section_and_maps_share_physical_x_scale_and_square_cross_section():
+    map_data = np.array(
+        [[x, y, x + y] for x in (10.0, 15.0, 25.0) for y in (8.0, 10.0, 12.0, 14.0)]
+    )
+    diff = build_difference_map(map_data, map_data)
+    split = plot_split_map(map_data, map_data, "Split")
+    cross = plot_cross_section(map_data)
+    difference = plot_map(
+        diff, "Difference", x_pixel_coordinates=np.unique(map_data[:, 0])
+    )
+    try:
+        split_ax, cross_ax, diff_ax = split.axes[0], cross.axes[0], difference.axes[0]
+        for ax in (split_ax, cross_ax, diff_ax):
+            assert np.allclose(ax.get_xlim(), [7.5, 30.0])
+        assert np.allclose(cross_ax.lines[0].get_xdata(), [10.0, 15.0, 25.0])
+        assert np.allclose(
+            split_ax.collections[0].get_coordinates()[0, :, 0],
+            [7.5, 12.5, 20.0, 30.0],
+        )
+        cross.canvas.draw()
+        bounds = cross_ax.get_window_extent()
+        assert np.isclose(bounds.width, bounds.height)
+    finally:
+        plt.close(split)
+        plt.close(cross)
+        plt.close(difference)
+
+
+def test_split_map_rejects_mismatched_physical_x_coordinates(capsys):
+    lower = np.array([[0.0, 0.0, 1.0], [1.0, 0.0, 2.0]])
+    upper = np.array([[0.0, 0.0, 1.0], [2.0, 0.0, 2.0]])
+
+    assert plot_split_map(lower, upper, "Split") is None
+    assert "X coordinates differ" in capsys.readouterr().out
+
+
+def test_cross_section_saved_on_square_canvas(tmp_path):
+    map_data = np.array([[x, y, x + y] for x in (10.0, 15.0) for y in (9.0, 10.0)])
+    with plt.rc_context({"font.size": 25}):
+        fig = plot_cross_section(
+            map_data,
+            title="TEP_Ent / TEP_Exit: 597 / 1640\nPeak Ratio\nEnt (Y=10)",
+        )
+        try:
+            fig.canvas.draw()
+            title_bounds = fig.axes[0].title.get_window_extent(fig.canvas.get_renderer())
+            canvas_width, canvas_height = fig.canvas.get_width_height()
+            assert 0 <= title_bounds.x0 < title_bounds.x1 <= canvas_width
+            assert 0 <= title_bounds.y0 < title_bounds.y1 <= canvas_height
+            save_plot(
+                fig, "test", "cross_section", base_folder=tmp_path, tight_bbox=False
+            )
+            with Image.open(tmp_path / "test" / "test__cross_section.png") as image:
+                assert image.width == image.height
+        finally:
+            plt.close(fig)
