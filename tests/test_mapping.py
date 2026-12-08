@@ -88,10 +88,18 @@ def test_cross_section_and_maps_share_physical_x_scale_and_square_cross_section(
         split_ax, cross_ax, diff_ax = split.axes[0], cross.axes[0], difference.axes[0]
         for ax in (split_ax, cross_ax, diff_ax):
             assert np.allclose(ax.get_xlim(), [7.5, 30.0])
+        assert np.allclose(split_ax.get_ylim(), [15.0, 7.0])
+        assert np.allclose(diff_ax.get_ylim(), split_ax.get_ylim())
+        assert split_ax.get_ylabel() == "Y / Z (µm)"
+        assert np.allclose(cross_ax.get_ylim(), [0, 2.7])
         assert np.allclose(cross_ax.lines[0].get_xdata(), [10.0, 15.0, 25.0])
         assert np.allclose(
             split_ax.collections[0].get_coordinates()[0, :, 0],
             [7.5, 12.5, 20.0, 30.0],
+        )
+        assert np.allclose(
+            split_ax.collections[0].get_coordinates()[:, 0, 1],
+            [7.0, 9.0, 11.0, 13.0, 15.0],
         )
         cross.canvas.draw()
         bounds = cross_ax.get_window_extent()
@@ -108,6 +116,23 @@ def test_split_map_rejects_mismatched_physical_x_coordinates(capsys):
 
     assert plot_split_map(lower, upper, "Split") is None
     assert "X coordinates differ" in capsys.readouterr().out
+
+
+def test_split_map_rejects_mismatched_physical_y_coordinates(capsys):
+    lower = np.array([[0.0, 5.0, 1.0], [0.0, 10.0, 2.0]])
+    upper = np.array([[0.0, 5.0, 1.0], [0.0, 15.0, 2.0]])
+
+    assert plot_split_map(lower, upper, "Split") is None
+    assert "Y coordinates differ" in capsys.readouterr().out
+
+
+def test_cross_section_selects_physical_y_not_pixel_index():
+    map_data = np.array([[1.0, y, y] for y in (0.0, 5.0, 10.0, 15.0, 25.0)])
+
+    cross_section, found = extract_cross_section_at_y(map_data, y_value=10)
+
+    assert found
+    assert np.isclose(cross_section[0, 1], 7.5)
 
 
 def test_cross_section_saved_on_square_canvas(tmp_path):

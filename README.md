@@ -260,11 +260,12 @@ cross-section averages the values of the four pixels whose Y coordinates are
 closest to **Y = 10 µm**. The plot uses **X** on the horizontal axis and the map
 value (for example, `Ratio`) on the vertical axis, with no value-based point
 coloring or colorbar. Error bars show the standard error of the mean across the
-selected pixels at each X.
+selected pixels at each X. All cross-sections use vertical limits of 0–2.7,
+including peak-area plots; values outside this range are not visible.
 
 The split maps, difference maps and square cross-section plots use the same
-physical X-coordinate scale in µm. Split maps retain pixel indices on the
-vertical axis and require matching entrance and exit X coordinates.
+physical X-coordinate scale in µm. Split maps also use physical Y coordinates
+in µm and require matching entrance and exit X and Y coordinates.
 Cross-section outputs use filenames ending in `_xsect_y10_ent` and
 `_xsect_y10_exit`.
 Configure the pairs and ratios in `config/config-publication.yaml` for the

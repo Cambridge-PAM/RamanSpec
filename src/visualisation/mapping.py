@@ -444,7 +444,7 @@ def plot_split_map(
     """
     Square map split along the diagonal: the bottom-left triangle shows
     map_lower and the top-right triangle shows map_upper. Both use the same
-    colour map and colour scale. Maps must be 2D (XY or RZ) with equal grid size.
+    colour map and colour scale. Maps must be 2D (XY or RZ) with matching grids.
     """
     for m in (map_lower, map_upper):
         if m is None or len(m) == 0 or m.ndim != 2 or m.shape[1] < 3:
@@ -466,6 +466,12 @@ def plot_split_map(
         print(title, " : ⚠️ X coordinates differ; skipping split map")
         return None
 
+    y_lower = np.unique(map_lower[:, 1])
+    y_upper = np.unique(map_upper[:, 1])
+    if not np.array_equal(y_lower, y_upper):
+        print(title, " : ⚠️ Y coordinates differ; skipping split map")
+        return None
+
     ny, nx = grid_lower.shape
     rows = np.arange(ny)[:, None] / max(ny - 1, 1)
     cols = np.arange(nx)[None, :] / max(nx - 1, 1)
@@ -485,9 +491,10 @@ def plot_split_map(
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111)
     x_edges = _pixel_edges(x_lower)
+    y_edges = _pixel_edges(y_lower)
     im = ax.pcolormesh(
         x_edges,
-        np.arange(ny + 1) - 0.5,
+        y_edges,
         combined,
         cmap=cmap,
         vmin=vmin,
@@ -499,7 +506,7 @@ def plot_split_map(
     # White gap along the top-left to bottom-right diagonal separating the triangles
     ax.plot(
         [x_edges[0], x_edges[-1]],
-        [-0.5, ny - 0.5],
+        [y_edges[0], y_edges[-1]],
         color="white",
         linewidth=20,
         solid_capstyle="butt",
@@ -530,7 +537,7 @@ def plot_split_map(
         **label_style,
     )
     ax.set_xlabel("X / R (µm)")
-    ax.set_ylabel("Pixel (Y / Z index)")
+    ax.set_ylabel("Y / Z (µm)")
     ax.set_title(title)
     plt.tight_layout()
     return fig
@@ -744,6 +751,7 @@ def plot_cross_section(
     ax.set_ylabel(label)
     x_edges = _pixel_edges(np.unique(map_data[:, 0]))
     ax.set_xlim(x_edges[0], x_edges[-1])
+    ax.set_ylim(0, 2.7)
     ax.set_box_aspect(1)
     ax.set_title(f"{title}\nMean of 4 nearest Y pixels\nto {y_value:.1f} µm")
 
