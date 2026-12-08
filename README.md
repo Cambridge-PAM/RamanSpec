@@ -256,8 +256,10 @@ entexit_pairs:
 The split maps label the two halves `Ent` and `Exit`, while retaining the
 configured sample names in output data and filenames. Ratio and peak-area maps
 also produce separate entrance and exit cross-section plots. At each X, the
-cross-section averages the values of the four pixels whose Y coordinates are
-closest to **Y = 10 µm**. The plot uses **X** on the horizontal axis and the map
+cross-sections average the values of the four pixels whose Y coordinates are
+closest to **Y = 10 µm** and **Y = 0 µm**, respectively. If edge cropping
+removes Y = 0, the Y = 0 cross-section uses the nearest remaining pixels.
+The plots use **X** on the horizontal axis and the map
 value (for example, `Ratio`) on the vertical axis, with no value-based point
 coloring or colorbar. Error bars show the standard error of the mean across the
 selected pixels at each X. All cross-sections use vertical limits of 0–2.7,
@@ -265,9 +267,9 @@ including peak-area plots; values outside this range are not visible.
 
 The split maps, difference maps and square cross-section plots use the same
 physical X-coordinate scale in µm. Split maps also use physical Y coordinates
-in µm and require matching entrance and exit X and Y coordinates.
-Cross-section outputs use filenames ending in `_xsect_y10_ent` and
-`_xsect_y10_exit`.
+in µm and require matching entrance and exit X and Y coordinates. X and Y
+map ticks use the same interval in µm. Cross-section output filenames include
+`_xsect_y10_` or `_xsect_y0_` followed by `ent` or `exit`.
 Configure the pairs and ratios in `config/config-publication.yaml` for the
 publication analysis workflow.
 

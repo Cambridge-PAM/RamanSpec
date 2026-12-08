@@ -88,6 +88,11 @@ def test_cross_section_and_maps_share_physical_x_scale_and_square_cross_section(
         split_ax, cross_ax, diff_ax = split.axes[0], cross.axes[0], difference.axes[0]
         for ax in (split_ax, cross_ax, diff_ax):
             assert np.allclose(ax.get_xlim(), [7.5, 30.0])
+        for ax in (split_ax, diff_ax):
+            x_steps = np.diff(ax.get_xticks())
+            y_steps = np.diff(ax.get_yticks())
+            assert np.allclose(x_steps, x_steps[0])
+            assert np.allclose(y_steps, x_steps[0])
         assert np.allclose(split_ax.get_ylim(), [15.0, 7.0])
         assert np.allclose(diff_ax.get_ylim(), split_ax.get_ylim())
         assert split_ax.get_ylabel() == "Y / Z (µm)"
@@ -133,6 +138,18 @@ def test_cross_section_selects_physical_y_not_pixel_index():
 
     assert found
     assert np.isclose(cross_section[0, 1], 7.5)
+
+
+def test_cross_section_at_zero_uses_nearest_remaining_pixels():
+    map_data = np.array([[1.0, y, y / 10] for y in (2.0, 4.0, 6.0, 8.0, 20.0)])
+
+    fig = plot_cross_section(map_data, y_value=0)
+    try:
+        assert np.allclose(fig.axes[0].lines[0].get_ydata(), [0.5])
+        assert "to 0.0 µm" in fig.axes[0].get_title()
+        assert np.allclose(fig.axes[0].get_ylim(), [0, 2.7])
+    finally:
+        plt.close(fig)
 
 
 def test_cross_section_saved_on_square_canvas(tmp_path):

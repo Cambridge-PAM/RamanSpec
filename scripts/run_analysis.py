@@ -720,39 +720,29 @@ elif analysis_type == "positional_entexit":
                         ]
                     ),
                 )
+                plt.close(fig)
 
-            # Cross-section at Y=10
-            fig_xsect_ent = plot_cross_section(
-                map_ent,
-                y_value=10,
-                title=f"{title}\n{ent_label_short} (Y=10)",
-                label=label,
-            )
-            if fig_xsect_ent:
-                save_plot(
-                    fig_xsect_ent,
-                    experiment_name,
-                    f"{pair_name}__{plot_type}_xsect_y10_{ent_label_short.lower()}",
-                    pdf=pdf,
-                    tight_bbox=False,
-                    data=map_data_frame(map_ent, coord, label),
-                )
-
-            fig_xsect_exit = plot_cross_section(
-                map_exit,
-                y_value=10,
-                title=f"{title}\n{exit_label_short} (Y=10)",
-                label=label,
-            )
-            if fig_xsect_exit:
-                save_plot(
-                    fig_xsect_exit,
-                    experiment_name,
-                    f"{pair_name}__{plot_type}_xsect_y10_{exit_label_short.lower()}",
-                    pdf=pdf,
-                    tight_bbox=False,
-                    data=map_data_frame(map_exit, coord, label),
-                )
+            for y_value in (10, 0):
+                for map_data, short_name in (
+                    (map_ent, ent_label_short),
+                    (map_exit, exit_label_short),
+                ):
+                    fig_xsect = plot_cross_section(
+                        map_data,
+                        y_value=y_value,
+                        title=f"{title}\n{short_name} (Y={y_value})",
+                        label=label,
+                    )
+                    if fig_xsect:
+                        save_plot(
+                            fig_xsect,
+                            experiment_name,
+                            f"{pair_name}__{plot_type}_xsect_y{y_value}_{short_name.lower()}",
+                            pdf=pdf,
+                            tight_bbox=False,
+                            data=map_data_frame(map_data, coord, label),
+                        )
+                        plt.close(fig_xsect)
 
             # Separate Exit - Ent difference map on a symmetric diverging scale
             diff = build_difference_map(map_exit, map_ent)
@@ -781,6 +771,7 @@ elif analysis_type == "positional_entexit":
                     pdf=pdf,
                     data=map_data_frame(diff, coord, f"{label}_diff"),
                 )
+                plt.close(fig_diff)
 
         # Ratio maps
         for ratio_pair in config["ratios"]:

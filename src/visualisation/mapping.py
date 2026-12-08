@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator, MultipleLocator
 from scipy.interpolate import griddata
 from src.fitting.voigt import voigt
 
@@ -383,6 +384,9 @@ def plot_map(
                     ax.set_ylabel("Z (µm)")
                     ax.invert_yaxis()
 
+    if plotmode == "pixel" and coord_type in {"XY", "RZ"}:
+        _set_map_tick_spacing(ax)
+
     ax.set_title(title)
     plt.tight_layout()
     return fig
@@ -391,6 +395,14 @@ def plot_map(
 # -------------------------------------------------
 # SPLIT (ENTRANCE / EXIT) MAP
 # -------------------------------------------------
+def _set_map_tick_spacing(ax):
+    span = max(abs(np.diff(ax.get_xlim())[0]), abs(np.diff(ax.get_ylim())[0]))
+    ticks = MaxNLocator(nbins=5).tick_values(0, span)
+    step = ticks[1] - ticks[0]
+    ax.xaxis.set_major_locator(MultipleLocator(step))
+    ax.yaxis.set_major_locator(MultipleLocator(step))
+
+
 def _pixel_edges(coordinates):
     """Return pixel boundaries from sorted pixel-center coordinates."""
     coordinates = np.asarray(coordinates)
@@ -539,6 +551,7 @@ def plot_split_map(
     ax.set_xlabel("X / R (µm)")
     ax.set_ylabel("Y / Z (µm)")
     ax.set_title(title)
+    _set_map_tick_spacing(ax)
     plt.tight_layout()
     return fig
 
