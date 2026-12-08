@@ -740,6 +740,7 @@ elif analysis_type == "positional_entexit":
                             f"{pair_name}__{plot_type}_xsect_y{y_value}_{short_name.lower()}",
                             pdf=pdf,
                             tight_bbox=False,
+                            reflow_pdf=False,
                             data=map_data_frame(map_data, coord, label),
                         )
                         plt.close(fig_xsect)

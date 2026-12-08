@@ -96,7 +96,7 @@ def test_cross_section_and_maps_share_physical_x_scale_and_square_cross_section(
         assert np.allclose(split_ax.get_ylim(), [15.0, 7.0])
         assert np.allclose(diff_ax.get_ylim(), split_ax.get_ylim())
         assert split_ax.get_ylabel() == "Y / Z (µm)"
-        assert np.allclose(cross_ax.get_ylim(), [0, 2.7])
+        assert np.allclose(cross_ax.get_ylim(), [0, 2.8])
         assert np.allclose(cross_ax.lines[0].get_xdata(), [10.0, 15.0, 25.0])
         assert np.allclose(
             split_ax.collections[0].get_coordinates()[0, :, 0],
@@ -147,27 +147,56 @@ def test_cross_section_at_zero_uses_nearest_remaining_pixels():
     try:
         assert np.allclose(fig.axes[0].lines[0].get_ydata(), [0.5])
         assert "to 0.0 µm" in fig.axes[0].get_title()
-        assert np.allclose(fig.axes[0].get_ylim(), [0, 2.7])
+        assert np.allclose(fig.axes[0].get_ylim(), [0, 2.8])
     finally:
         plt.close(fig)
 
 
-def test_cross_section_saved_on_square_canvas(tmp_path):
+def test_cross_section_saved_on_square_canvas(tmp_path, monkeypatch):
     map_data = np.array([[x, y, x + y] for x in (10.0, 15.0) for y in (9.0, 10.0)])
-    with plt.rc_context({"font.size": 25}):
+    with plt.rc_context(
+        {"font.family": "sans-serif", "font.sans-serif": ["Arial"], "font.size": 25}
+    ):
         fig = plot_cross_section(
             map_data,
             title="TEP_Ent / TEP_Exit: 597 / 1640\nPeak Ratio\nEnt (Y=10)",
         )
         try:
+            original_savefig = fig.savefig
+            label_bounds = {}
+
+            def savefig_with_label_check(path, *args, **kwargs):
+                fig.canvas.draw()
+                label_bounds[path.suffix] = (
+                    fig.axes[0]
+                    .yaxis.label.get_window_extent(fig.canvas.get_renderer())
+                    .bounds
+                )
+                return original_savefig(path, *args, **kwargs)
+
+            monkeypatch.setattr(fig, "savefig", savefig_with_label_check)
             fig.canvas.draw()
-            title_bounds = fig.axes[0].title.get_window_extent(fig.canvas.get_renderer())
+            title_bounds = fig.axes[0].title.get_window_extent(
+                fig.canvas.get_renderer()
+            )
             canvas_width, canvas_height = fig.canvas.get_width_height()
             assert 0 <= title_bounds.x0 < title_bounds.x1 <= canvas_width
             assert 0 <= title_bounds.y0 < title_bounds.y1 <= canvas_height
             save_plot(
-                fig, "test", "cross_section", base_folder=tmp_path, tight_bbox=False
+                fig,
+                "test",
+                "cross_section",
+                base_folder=tmp_path,
+                tight_bbox=False,
+                reflow_pdf=False,
+                pdf=True,
             )
+            for bounds in label_bounds.values():
+                x, y, width, height = bounds
+                assert 0 < x < x + width < canvas_width
+                assert 0 < y < y + height < canvas_height
+            assert set(label_bounds) == {".png", ".pdf"}
+            assert (tmp_path / "test" / "test__cross_section.pdf").is_file()
             with Image.open(tmp_path / "test" / "test__cross_section.png") as image:
                 assert image.width == image.height
         finally:

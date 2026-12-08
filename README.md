@@ -262,7 +262,7 @@ removes Y = 0, the Y = 0 cross-section uses the nearest remaining pixels.
 The plots use **X** on the horizontal axis and the map
 value (for example, `Ratio`) on the vertical axis, with no value-based point
 coloring or colorbar. Error bars show the standard error of the mean across the
-selected pixels at each X. All cross-sections use vertical limits of 0–2.7,
+selected pixels at each X. All cross-sections use vertical limits of 0–2.8,
 including peak-area plots; values outside this range are not visible.
 
 The split maps, difference maps and square cross-section plots use the same

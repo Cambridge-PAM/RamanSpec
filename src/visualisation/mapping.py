@@ -764,7 +764,7 @@ def plot_cross_section(
     ax.set_ylabel(label)
     x_edges = _pixel_edges(np.unique(map_data[:, 0]))
     ax.set_xlim(x_edges[0], x_edges[-1])
-    ax.set_ylim(0, 2.7)
+    ax.set_ylim(0, 2.8)
     ax.set_box_aspect(1)
     ax.set_title(f"{title}\nMean of 4 nearest Y pixels\nto {y_value:.1f} µm")
 
