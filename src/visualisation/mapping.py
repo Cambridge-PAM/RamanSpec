@@ -781,7 +781,10 @@ def plot_cross_section(
     if ylim is not None:
         ax.set_ylim(*ylim)
     ax.set_box_aspect(1)
-    ax.set_title(f"{title}\nMean of {n_pixels} nearest Y pixels\nto {y_value:.1f} µm")
+    if title:
+        ax.set_title(
+            f"{title}\nMean of {n_pixels} nearest Y pixels\nto {y_value:.1f} µm"
+        )
 
     plt.tight_layout()
     return fig

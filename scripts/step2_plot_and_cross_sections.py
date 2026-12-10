@@ -579,11 +579,7 @@ def run_step2(csv_folder_path, plotting_config_path=None):
                                     fig_xsect = plot_cross_section(
                                         map_data,
                                         y_value=y_value,
-                                        title=(
-                                            f"{ent_name} / {exit_name}: "
-                                            f"{ratio_pair[0]} / {ratio_pair[1]}\n"
-                                            f"{short_name} (Y={y_value:g})"
-                                        ),
+                                        title="",
                                         label="Ratio",
                                         n_pixels=cross_section_pixels,
                                         ylim=xsect_ylim,
