@@ -727,20 +727,24 @@ def plot_cross_section(
     y_value=10,
     title="Cross-section",
     label="Ratio",
+    n_pixels=4,
+    ylim=(0, 2.8),
 ):
     """
-    Plot a cross-section averaging the four nearest Y pixels at each X.
+    Plot a cross-section averaging the nearest Y pixels at each X.
 
     Parameters:
         map_data (np.array): Array of [x, y, value] records (2D positional data only)
         y_value (float): The Y coordinate around which to select pixels
         title (str): Plot title
         label (str): Y-axis label
+        n_pixels (int): Number of nearest Y pixels to average at each X
+        ylim (tuple | None): Y-axis limits; None autoscales
 
     Returns:
         fig: Matplotlib figure object, or None if no data found
     """
-    cross_data, found = extract_cross_section_at_y(map_data, y_value)
+    cross_data, found = extract_cross_section_at_y(map_data, y_value, n_pixels)
 
     if not found or len(cross_data) == 0:
         print(f"{title}: ⚠️ No data found at Y={y_value}")
@@ -774,9 +778,10 @@ def plot_cross_section(
     ax.set_ylabel(label)
     x_edges = _pixel_edges(np.unique(map_data[:, 0]))
     ax.set_xlim(x_edges[0], x_edges[-1])
-    ax.set_ylim(0, 2.8)
+    if ylim is not None:
+        ax.set_ylim(*ylim)
     ax.set_box_aspect(1)
-    ax.set_title(f"{title}\nMean of 4 nearest Y pixels\nto {y_value:.1f} µm")
+    ax.set_title(f"{title}\nMean of {n_pixels} nearest Y pixels\nto {y_value:.1f} µm")
 
     plt.tight_layout()
     return fig

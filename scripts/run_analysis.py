@@ -19,33 +19,41 @@ def main():
     # Determine which mode to run
     if len(sys.argv) > 1:
         arg = sys.argv[1]
-        
+
         if arg in ["--step1", "step1"]:
             # Run only Step 1 (process and fit)
-            config_path = sys.argv[2] if len(sys.argv) > 2 else "config/config-publication.yaml"
+            config_path = (
+                sys.argv[2] if len(sys.argv) > 2 else "config/config-publication.yaml"
+            )
             from step1_process_and_fit import run_step1
+
             run_step1(config_path)
-        
+
         elif arg in ["--step2", "step2"]:
             # Run only Step 2 (plot and cross-sections)
             if len(sys.argv) < 3:
-                print("Usage: python run_analysis.py --step2 <csv_folder> [plotting_config.yaml]")
+                print(
+                    "Usage: python run_analysis.py --step2 <csv_folder> [plotting_config.yaml]"
+                )
                 sys.exit(1)
             csv_folder = sys.argv[2]
             plotting_config = sys.argv[3] if len(sys.argv) > 3 else None
             from step2_plot_and_cross_sections import run_step2
+
             run_step2(csv_folder, plotting_config)
-        
+
         elif arg in ["--full", "full"]:
             # Run full pipeline (Step 1 + Step 2)
-            config_path = sys.argv[2] if len(sys.argv) > 2 else "config/config-publication.yaml"
+            config_path = (
+                sys.argv[2] if len(sys.argv) > 2 else "config/config-publication.yaml"
+            )
             plotting_config = sys.argv[3] if len(sys.argv) > 3 else None
             from step1_process_and_fit import run_step1
             from step2_plot_and_cross_sections import run_step2
-            
+
             csv_folder = run_step1(config_path)
             run_step2(str(csv_folder), plotting_config)
-        
+
         else:
             print_help()
             sys.exit(1)
@@ -53,7 +61,7 @@ def main():
         # Default: run full pipeline (backward compatible)
         from step1_process_and_fit import run_step1
         from step2_plot_and_cross_sections import run_step2
-        
+
         csv_folder = run_step1("config/config-publication.yaml")
         run_step2(str(csv_folder))
 
