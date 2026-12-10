@@ -788,3 +788,69 @@ def plot_cross_section(
 
     plt.tight_layout()
     return fig
+
+
+def plot_cross_section_comparison(
+    maps,
+    y_value=10,
+    title="",
+    label="Ratio",
+    n_pixels=4,
+    ylim=None,
+):
+    """
+    Plot cross-sections of several maps on one axis with a legend.
+
+    Parameters:
+        maps (list): (name, map_data, colour) tuples; map_data is [x, y, value] records
+        y_value (float): The Y coordinate around which to select pixels
+        title (str): Plot title; omitted when empty
+        label (str): Y-axis label
+        n_pixels (int): Number of nearest Y pixels to average at each X
+        ylim (tuple | None): Y-axis limits; None autoscales
+
+    Returns:
+        fig: Matplotlib figure object, or None if no data found
+    """
+    fig = plt.figure(figsize=(8, 8))
+    ax = fig.add_subplot(111)
+    x_values = []
+
+    for name, map_data, colour in maps:
+        cross_data, found = extract_cross_section_at_y(map_data, y_value, n_pixels)
+        if not found or len(cross_data) == 0:
+            continue
+        valid = ~np.isnan(cross_data[:, 1])
+        if not valid.any():
+            continue
+        x, z, standard_error = cross_data[valid].T
+        x_values.append(np.unique(map_data[:, 0]))
+        ax.errorbar(
+            x,
+            z,
+            yerr=standard_error,
+            marker="o",
+            color=colour,
+            ecolor=colour,
+            capsize=3,
+            label=name,
+        )
+
+    if not x_values:
+        plt.close(fig)
+        print(f"{title}: ⚠️ No valid values in cross-section at Y={y_value}")
+        return None
+
+    ax.set_xlabel("X")
+    ax.set_ylabel(label)
+    x_edges = _pixel_edges(np.unique(np.concatenate(x_values)))
+    ax.set_xlim(x_edges[0], x_edges[-1])
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    ax.set_box_aspect(1)
+    ax.legend()
+    if title:
+        ax.set_title(title)
+
+    plt.tight_layout()
+    return fig

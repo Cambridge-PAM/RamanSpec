@@ -38,7 +38,7 @@ from src.visualisation.mapping import (
     plot_map,
     plot_split_map,
     build_difference_map,
-    plot_cross_section,
+    plot_cross_section_comparison,
 )
 
 
@@ -572,28 +572,33 @@ def run_step2(csv_folder_path, plotting_config_path=None):
                                 else None
                             )
                             for y_value in cross_section_y:
-                                for map_data, short_name in (
-                                    (map_ent, ent_short),
-                                    (map_exit, exit_short),
-                                ):
-                                    fig_xsect = plot_cross_section(
-                                        map_data,
-                                        y_value=y_value,
-                                        title="",
-                                        label="Ratio",
-                                        n_pixels=cross_section_pixels,
-                                        ylim=xsect_ylim,
+                                fig_xsect = plot_cross_section_comparison(
+                                    [
+                                        (ent_short, map_ent, "tab:blue"),
+                                        (exit_short, map_exit, "tab:orange"),
+                                    ],
+                                    y_value=y_value,
+                                    label="Ratio",
+                                    n_pixels=cross_section_pixels,
+                                    ylim=xsect_ylim,
+                                )
+                                if fig_xsect:
+                                    save_plot_func(
+                                        fig_xsect,
+                                        f"{plot_name}_xsect_y{y_value:g}",
+                                        tight_bbox=False,
+                                        data=pd.concat(
+                                            [
+                                                map_data_frame(
+                                                    map_ent, coord_type, "Ratio"
+                                                ).assign(Sample=ent_name),
+                                                map_data_frame(
+                                                    map_exit, coord_type, "Ratio"
+                                                ).assign(Sample=exit_name),
+                                            ]
+                                        ),
                                     )
-                                    if fig_xsect:
-                                        save_plot_func(
-                                            fig_xsect,
-                                            f"{plot_name}_xsect_y{y_value:g}_{short_name.lower()}",
-                                            tight_bbox=False,
-                                            data=map_data_frame(
-                                                map_data, coord_type, "Ratio"
-                                            ),
-                                        )
-                                        plt.close(fig_xsect)
+                                    plt.close(fig_xsect)
 
     print(f"\n{'='*60}")
     print("✅ STEP 2 COMPLETE")

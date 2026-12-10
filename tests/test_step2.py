@@ -119,6 +119,15 @@ def test_step2_loads_current_csv_schema_and_saves_plots_in_run_folder(
 
     monkeypatch.setattr(step2, "plot_split_map", spy_split_map)
 
+    xsection_calls = []
+    original_xsection = step2.plot_cross_section_comparison
+
+    def spy_xsection(maps, **kwargs):
+        xsection_calls.append({**kwargs, "maps": maps})
+        return original_xsection(maps, **kwargs)
+
+    monkeypatch.setattr(step2, "plot_cross_section_comparison", spy_xsection)
+
     run_step2(csv_folder)
 
     assert [
@@ -135,9 +144,9 @@ def test_step2_loads_current_csv_schema_and_saves_plots_in_run_folder(
     assert len(list(plots.glob("*split_ratio_map*.png"))) == 1
     xsections = sorted(path.name for path in plots.glob("*_xsect_*.png"))
     if cross_sections:
-        assert [name.rsplit("_xsect_", 1)[1] for name in xsections] == [
-            "y0_ent.png",
-            "y0_exit.png",
-        ]
+        assert [name.rsplit("_xsect_", 1)[1] for name in xsections] == ["y0.png"]
+        assert len(xsection_calls) == 1
+        assert [name for name, _, _ in xsection_calls[0]["maps"]] == ["Ent", "Exit"]
+        assert xsection_calls[0]["ylim"] == (0, 2.8)
     else:
         assert xsections == []
