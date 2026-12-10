@@ -41,6 +41,17 @@ def get_base_sample_name(name):
     return name
 
 
+def integrated_intensity_by_sample(df_spectrum):
+    """Calculate the integrated raw intensity once for each sample."""
+    intensity_by_sample = {}
+    for sample, spectrum_grp in df_spectrum.groupby("Sample", sort=False):
+        spectrum_x = spectrum_grp["RamanShift"].to_numpy()
+        spectrum_y = spectrum_grp["Intensity"].to_numpy()
+        order = np.argsort(spectrum_x)
+        intensity_by_sample[sample] = np.trapz(spectrum_y[order], spectrum_x[order])
+    return intensity_by_sample
+
+
 # -------------------------------------------------
 # Map Builders
 # -------------------------------------------------
@@ -77,7 +88,12 @@ def build_peak_param_map_from_df(df_peaks, peak, tolerance, mode):
 
 
 def build_ratio_map_from_df(
-    df_peaks, ratio_pair, tolerance, df_spectrum, intensity_threshold=100
+    df_peaks,
+    ratio_pair,
+    tolerance,
+    df_spectrum,
+    intensity_threshold=100,
+    intensity_by_sample=None,
 ):
     """
     Build a ratio map from the DataFrame of peaks, ensuring the total spectral integrated intensity is above a threshold.
@@ -95,6 +111,8 @@ def build_ratio_map_from_df(
     """
     p1, p2 = ratio_pair
     records = []
+    if intensity_by_sample is None:
+        intensity_by_sample = integrated_intensity_by_sample(df_spectrum)
 
     for sample, grp in df_peaks.groupby("Sample"):
         # Extract positional coordinates
@@ -107,17 +125,9 @@ def build_ratio_map_from_df(
             if x_pos is None:
                 continue
 
-        # Calculate total spectral integrated intensity for this sample
-        spectrum_grp = df_spectrum[df_spectrum["Sample"] == sample]
-        if spectrum_grp.empty:
+        total_intensity = intensity_by_sample.get(sample)
+        if total_intensity is None:
             continue
-
-        spectrum_x = spectrum_grp["RamanShift"].values
-        spectrum_y = spectrum_grp["Intensity"].values
-        order = np.argsort(spectrum_x)
-        spectrum_x = spectrum_x[order]
-        spectrum_y = spectrum_y[order]
-        total_intensity = np.trapz(spectrum_y, spectrum_x)
 
         # Skip if total intensity is below the threshold
         if total_intensity < intensity_threshold:

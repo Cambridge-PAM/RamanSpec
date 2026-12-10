@@ -208,7 +208,7 @@ def run_step1(config_path):
         if results:
             results_df = pd.DataFrame(results)
             csv_path = save_results_csv(csv_folder, range_name, results_df, config_name)
-            csv_files.append({"range": range_name, "file": str(csv_path)})
+            csv_files.append({"range": range_name, "file": csv_path.name})
     
     # Compute ratios
     print("\n📊 Computing ratios...")
@@ -231,9 +231,9 @@ def run_step1(config_path):
         "data_folder": str(data_folder),
         "output_folder": str(csv_folder),
         "peak_ranges": csv_files,
-        "ratios": str(ratios_csv_path),
-        "processed_spectra": str(csv_folder / f"{config_name}_processed_spectra.csv"),
-        "raw_spectra": str(csv_folder / f"{config_name}_raw_spectra.csv"),
+        "ratios": ratios_csv_path.name,
+        "processed_spectra": f"{config_name}_processed_spectra.csv",
+        "raw_spectra": f"{config_name}_raw_spectra.csv",
         "is_positional": isPositional,
         "analysis_type": analysis_type,
     }

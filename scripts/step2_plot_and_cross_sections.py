@@ -34,6 +34,7 @@ from src.visualisation.mapping import (
     build_ratio_map_from_df,
     build_peak_param_map_from_df,
     build_intensity_map,
+    integrated_intensity_by_sample,
     plot_map,
     plot_split_map,
     build_difference_map,
@@ -63,28 +64,45 @@ def load_csv_folder(csv_folder_path):
             processing_config = yaml.safe_load(f)
     else:
         processing_config = {}
+
+    def resolve_manifest_path(path_value):
+        if not path_value:
+            return None
+
+        path = Path(path_value)
+        if path.is_absolute():
+            candidates = [path]
+        else:
+            candidates = [csv_folder / path, path, csv_folder / path.name]
+
+        for candidate in candidates:
+            if candidate.is_file():
+                return candidate
+
+        raise FileNotFoundError(
+            f"Manifest references a missing file: {path_value}"
+        )
     
     # Load spectra
-    raw_spectra_path = csv_folder / manifest.get("raw_spectra", "")
-    processed_spectra_path = csv_folder / manifest.get("processed_spectra", "")
-    
-    df_raw = pd.read_csv(raw_spectra_path) if raw_spectra_path.exists() else None
-    df_proc = pd.read_csv(processed_spectra_path) if processed_spectra_path.exists() else None
+    raw_spectra_path = resolve_manifest_path(manifest.get("raw_spectra"))
+    processed_spectra_path = resolve_manifest_path(manifest.get("processed_spectra"))
+
+    df_raw = pd.read_csv(raw_spectra_path) if raw_spectra_path else None
+    df_proc = pd.read_csv(processed_spectra_path) if processed_spectra_path else None
     
     # Load peak results per range
     peak_data = {}
     for range_info in manifest.get("peak_ranges", []):
         range_name = range_info["range"]
-        file_path = Path(range_info["file"])
-        if file_path.exists():
-            peak_data[range_name] = pd.read_csv(file_path)
+        file_path = resolve_manifest_path(range_info["file"])
+        peak_data[range_name] = pd.read_csv(file_path)
     
     # Combine all peak results
     df_peaks = pd.concat(peak_data.values(), ignore_index=True) if peak_data else pd.DataFrame()
     
     # Load ratios
-    ratios_path = csv_folder / manifest.get("ratios", "")
-    df_ratios = pd.read_csv(ratios_path) if ratios_path.exists() else pd.DataFrame()
+    ratios_path = resolve_manifest_path(manifest.get("ratios"))
+    df_ratios = pd.read_csv(ratios_path) if ratios_path else pd.DataFrame()
     
     return {
         "csv_folder": csv_folder,
@@ -155,12 +173,24 @@ def run_step2(csv_folder_path, plotting_config_path=None):
     positional2D = config.get("positional2D", False)
     isPositional = manifest.get("is_positional", False)
     analysis_type = manifest.get("analysis_type", "non-positional")
+    intensity_by_sample = (
+        integrated_intensity_by_sample(df_raw)
+        if df_raw is not None and analysis_type in {"positional", "positional_entexit"}
+        else None
+    )
     
     # Prepare save_plot function
     experiment_name = output_folder.name
     
     def save_plot_func(fig, plot_type, **kwargs):
-        return save_plot(fig, experiment_name, plot_type, file_prefix=experiment_name, **kwargs)
+        return save_plot(
+            fig,
+            "plots",
+            plot_type,
+            base_folder=output_folder,
+            file_prefix=experiment_name,
+            **kwargs,
+        )
     
     # Get ratio configuration
     ratios_config = config.get("ratios", [])
@@ -301,6 +331,7 @@ def run_step2(csv_folder_path, plotting_config_path=None):
                         tol,
                         df_spectrum=df_raw,
                         intensity_threshold=threshold,
+                        intensity_by_sample=intensity_by_sample,
                     )
                 else:
                     # Fallback if raw spectrum not available
@@ -441,10 +472,20 @@ def run_step2(csv_folder_path, plotting_config_path=None):
                     if df_raw is not None:
                         from src.visualisation.mapping import build_ratio_map_from_df
                         map_ent, coord_type = build_ratio_map_from_df(
-                            df_ent, ratio_pair, tol, df_spectrum=df_raw, intensity_threshold=threshold
+                            df_ent,
+                            ratio_pair,
+                            tol,
+                            df_spectrum=df_raw,
+                            intensity_threshold=threshold,
+                            intensity_by_sample=intensity_by_sample,
                         )
                         map_exit, _ = build_ratio_map_from_df(
-                            df_exit, ratio_pair, tol, df_spectrum=df_raw, intensity_threshold=threshold
+                            df_exit,
+                            ratio_pair,
+                            tol,
+                            df_spectrum=df_raw,
+                            intensity_threshold=threshold,
+                            intensity_by_sample=intensity_by_sample,
                         )
                     else:
                         map_ent = None
