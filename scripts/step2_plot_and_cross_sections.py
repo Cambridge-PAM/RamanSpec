@@ -186,7 +186,10 @@ def run_step2(csv_folder_path, plotting_config_path=None):
     # Prepare save_plot function
     experiment_name = output_folder.name
 
+    save_pdf = bool(config.get("plotting", {}).get("save_pdf", False))
+
     def save_plot_func(fig, plot_type, **kwargs):
+        kwargs.setdefault("pdf", save_pdf)
         return save_plot(
             fig,
             "plots",
