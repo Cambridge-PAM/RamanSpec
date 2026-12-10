@@ -180,24 +180,74 @@ cd RamanSpec
 conda env create -f environment.yml
 conda activate ramanspec-env
 ```
+
 ---
 
-## Full analysis
+## Restructured Two-Step Workflow (Recommended)
+
+The analysis can now be run in two separate steps:
+
+### Step 1: Processing & Peak Fitting (output CSVs)
+```bash
+python scripts/run_analysis.py --step1 config/config-publication.yaml
+```
+
+This:
+1. Loads raw data
+2. Applies processing pipeline (baseline, normalization, smoothing)
+3. Fits peaks to each range
+4. Computes peak ratios
+5. **Outputs CSV files** to `csv_output/<config_name>/<TIMESTAMP>/`
+
+### Step 2: Plotting & Maps (read CSVs, generate plots)
+```bash
+python scripts/run_analysis.py --step2 csv_output/config-publication/<TIMESTAMP>
+```
+
+This:
+1. Loads CSV files from Step 1
+2. Applies plotting configuration
+3. Generates spectra plots, peak intensity plots, ratio plots
+4. Generates maps (ratio maps, peak parameter maps, intensity maps)
+5. **Outputs plots** to `<csv_folder>/plots/`
+
+### Benefits of Two-Step Workflow
+
+✅ **Reuse processed data** - Run plotting multiple times without refitting peaks  
+✅ **Faster iteration** - Skip expensive peak fitting when tweaking plots  
+✅ **Data export** - CSV files available for custom analysis  
+✅ **Flexible timing** - Process data now, plot later  
+✅ **Custom plotting configs** - Different plot styles without reprocessing
+
+### Example: Iterate on Plotting
+
+```bash
+# Once: heavy processing
+python scripts/run_analysis.py --step1 config/config-publication.yaml
+CSV_DIR="csv_output/config-publication/20231215_143022"
+
+# Many times: quick plotting with different settings
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v1.yaml
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v2.yaml
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v3.yaml
+```
+
+See **[WORKFLOW_QUICK_START.md](WORKFLOW_QUICK_START.md)** for more examples.
+
+---
+
+## Full Pipeline (Backward Compatible)
 
 ```bash
 python scripts/run_analysis.py
 ```
 
-This will:
+This runs Step 1 and Step 2 automatically in sequence (original behavior).
 
-1. Load data
-2. Plot raw spectra
-3. Apply processing pipeline
-4. Plot processed spectra
-5. Fit peaks (with residuals)
-6. Extract peak parameters
-7. Compute ratios
-8. Save all outputs
+Equivalent to:
+```bash
+python scripts/run_analysis.py --full config/config-publication.yaml
+```
 
 ---
 
