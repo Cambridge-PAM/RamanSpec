@@ -774,8 +774,10 @@ def plot_cross_section(
         ecolor="black",
         capsize=3,
     )
-    ax.set_xlabel("X")
-    ax.set_ylabel(label)
+    ax.set_xlabel("X", fontsize=plt.rcParams["axes.labelsize"])
+    ax.set_ylabel(label, fontsize=plt.rcParams["axes.labelsize"])
+    ax.tick_params(axis="x", labelsize=plt.rcParams["xtick.labelsize"])
+    ax.tick_params(axis="y", labelsize=plt.rcParams["ytick.labelsize"])
     x_edges = _pixel_edges(np.unique(map_data[:, 0]))
     ax.set_xlim(x_edges[0], x_edges[-1])
     if ylim is not None:
@@ -841,14 +843,16 @@ def plot_cross_section_comparison(
         print(f"{title}: ⚠️ No valid values in cross-section at Y={y_value}")
         return None
 
-    ax.set_xlabel("X")
-    ax.set_ylabel(label)
+    ax.set_xlabel("X", fontsize=plt.rcParams["axes.labelsize"])
+    ax.set_ylabel(label, fontsize=plt.rcParams["axes.labelsize"])
+    ax.tick_params(axis="x", labelsize=plt.rcParams["xtick.labelsize"])
+    ax.tick_params(axis="y", labelsize=plt.rcParams["ytick.labelsize"])
     x_edges = _pixel_edges(np.unique(np.concatenate(x_values)))
     ax.set_xlim(x_edges[0], x_edges[-1])
     if ylim is not None:
         ax.set_ylim(*ylim)
     ax.set_box_aspect(1)
-    ax.legend()
+    ax.legend(fontsize=plt.rcParams["legend.fontsize"])
     if title:
         ax.set_title(title)
 

@@ -9,6 +9,7 @@ from src.visualisation.mapping import (
     build_ratio_map_from_df,
     extract_cross_section_at_y,
     plot_cross_section,
+    plot_cross_section_comparison,
     plot_map,
     plot_split_map,
 )
@@ -201,3 +202,45 @@ def test_cross_section_saved_on_square_canvas(tmp_path, monkeypatch):
                 assert image.width == image.height
         finally:
             plt.close(fig)
+
+
+def test_cross_section_font_sizes_match_maps():
+    map_data = np.array([[x, y, x + y] for x in (10.0, 15.0) for y in (9.0, 10.0)])
+    with plt.rc_context(
+        {"font.family": "sans-serif", "font.sans-serif": ["Arial"], "font.size": 25}
+    ):
+        map_fig = plot_map(map_data, "Map", label="Ratio")
+        single_cross_fig = plot_cross_section(map_data, label="Ratio")
+        comparison_fig = plot_cross_section_comparison(
+            [("Sample", map_data, "tab:blue")], label="Ratio"
+        )
+        try:
+            map_ax = map_fig.axes[0]
+            map_ax.legend(["Map"])
+            for cross_ax in (single_cross_fig.axes[0], comparison_fig.axes[0]):
+                assert (
+                    cross_ax.xaxis.label.get_fontsize()
+                    == map_ax.xaxis.label.get_fontsize()
+                )
+                assert (
+                    cross_ax.yaxis.label.get_fontsize()
+                    == map_ax.yaxis.label.get_fontsize()
+                )
+                for axis_name in ("xaxis", "yaxis"):
+                    map_tick = getattr(map_ax, axis_name).get_major_ticks()[0]
+                    cross_tick = getattr(cross_ax, axis_name).get_major_ticks()[0]
+                    assert (
+                        cross_tick.label1.get_fontsize()
+                        == map_tick.label1.get_fontsize()
+                    )
+            assert all(
+                cross_text.get_fontsize() == map_text.get_fontsize()
+                for cross_text, map_text in zip(
+                    comparison_fig.axes[0].get_legend().get_texts(),
+                    map_ax.get_legend().get_texts(),
+                )
+            )
+        finally:
+            plt.close(map_fig)
+            plt.close(single_cross_fig)
+            plt.close(comparison_fig)
