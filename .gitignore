@@ -2,7 +2,7 @@
 # Ignore data
 config/
 data/
-outputs/
+csv_output/
 
 # Python
 __pycache__/

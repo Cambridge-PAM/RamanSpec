@@ -1,5 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator, MultipleLocator
 from scipy.interpolate import griddata
 from src.fitting.voigt import voigt
 
@@ -40,6 +41,17 @@ def get_base_sample_name(name):
     return name
 
 
+def integrated_intensity_by_sample(df_spectrum):
+    """Calculate the integrated raw intensity once for each sample."""
+    intensity_by_sample = {}
+    for sample, spectrum_grp in df_spectrum.groupby("Sample", sort=False):
+        spectrum_x = spectrum_grp["RamanShift"].to_numpy()
+        spectrum_y = spectrum_grp["Intensity"].to_numpy()
+        order = np.argsort(spectrum_x)
+        intensity_by_sample[sample] = np.trapz(spectrum_y[order], spectrum_x[order])
+    return intensity_by_sample
+
+
 # -------------------------------------------------
 # Map Builders
 # -------------------------------------------------
@@ -76,7 +88,12 @@ def build_peak_param_map_from_df(df_peaks, peak, tolerance, mode):
 
 
 def build_ratio_map_from_df(
-    df_peaks, ratio_pair, tolerance, df_spectrum, intensity_threshold=100
+    df_peaks,
+    ratio_pair,
+    tolerance,
+    df_spectrum,
+    intensity_threshold=100,
+    intensity_by_sample=None,
 ):
     """
     Build a ratio map from the DataFrame of peaks, ensuring the total spectral integrated intensity is above a threshold.
@@ -94,6 +111,8 @@ def build_ratio_map_from_df(
     """
     p1, p2 = ratio_pair
     records = []
+    if intensity_by_sample is None:
+        intensity_by_sample = integrated_intensity_by_sample(df_spectrum)
 
     for sample, grp in df_peaks.groupby("Sample"):
         # Extract positional coordinates
@@ -106,17 +125,9 @@ def build_ratio_map_from_df(
             if x_pos is None:
                 continue
 
-        # Calculate total spectral integrated intensity for this sample
-        spectrum_grp = df_spectrum[df_spectrum["Sample"] == sample]
-        if spectrum_grp.empty:
+        total_intensity = intensity_by_sample.get(sample)
+        if total_intensity is None:
             continue
-
-        spectrum_x = spectrum_grp["RamanShift"].values
-        spectrum_y = spectrum_grp["Intensity"].values
-        order = np.argsort(spectrum_x)
-        spectrum_x = spectrum_x[order]
-        spectrum_y = spectrum_y[order]
-        total_intensity = np.trapz(spectrum_y, spectrum_x)
 
         # Skip if total intensity is below the threshold
         if total_intensity < intensity_threshold:
@@ -172,6 +183,7 @@ def plot_map(
     vmin=None,
     vmax=None,
     depth_direction="positive",
+    x_pixel_coordinates=None,
 ):
     if map_data is None or len(map_data) == 0:
         print(title, " : ⚠️ No positional data available")
@@ -251,7 +263,11 @@ def plot_map(
     # =====================================================
     elif plotmode == "pixel":
         ax = fig.add_subplot(111)
-        x_unique = np.sort(np.unique(x))
+        x_unique = (
+            np.asarray(x_pixel_coordinates)
+            if x_pixel_coordinates is not None
+            else np.sort(np.unique(x))
+        )
         y_unique = np.sort(np.unique(y))
         nx = len(x_unique)
         ny = len(y_unique)
@@ -260,15 +276,26 @@ def plot_map(
             ix = np.where(x_unique == xi)[0][0]
             iy = np.where(y_unique == yi)[0][0]
             Z[iy, ix] = zi
-        im = ax.imshow(
-            Z,
-            extent=(x_unique.min(), x_unique.max(), y_unique.min(), y_unique.max()),
-            origin="lower",
-            cmap=cmap,
-            aspect="equal",
-            vmin=vmin,
-            vmax=vmax,
-        )
+        if x_pixel_coordinates is None:
+            im = ax.imshow(
+                Z,
+                extent=(x_unique.min(), x_unique.max(), y_unique.min(), y_unique.max()),
+                origin="lower",
+                cmap=cmap,
+                aspect="equal",
+                vmin=vmin,
+                vmax=vmax,
+            )
+        else:
+            im = ax.pcolormesh(
+                _pixel_edges(x_unique),
+                _pixel_edges(y_unique),
+                Z,
+                cmap=cmap,
+                vmin=vmin,
+                vmax=vmax,
+            )
+            ax.set_aspect("equal")
         plt.colorbar(im, ax=ax, label=label)
 
     # =====================================================
@@ -367,6 +394,9 @@ def plot_map(
                     ax.set_ylabel("Z (µm)")
                     ax.invert_yaxis()
 
+    if plotmode == "pixel" and coord_type in {"XY", "RZ"}:
+        _set_map_tick_spacing(ax)
+
     ax.set_title(title)
     plt.tight_layout()
     return fig
@@ -375,6 +405,29 @@ def plot_map(
 # -------------------------------------------------
 # SPLIT (ENTRANCE / EXIT) MAP
 # -------------------------------------------------
+def _set_map_tick_spacing(ax):
+    span = max(abs(np.diff(ax.get_xlim())[0]), abs(np.diff(ax.get_ylim())[0]))
+    ticks = MaxNLocator(nbins=5).tick_values(0, span)
+    step = ticks[1] - ticks[0]
+    ax.xaxis.set_major_locator(MultipleLocator(step))
+    ax.yaxis.set_major_locator(MultipleLocator(step))
+
+
+def _pixel_edges(coordinates):
+    """Return pixel boundaries from sorted pixel-center coordinates."""
+    coordinates = np.asarray(coordinates)
+    if len(coordinates) == 1:
+        return np.array([coordinates[0] - 0.5, coordinates[0] + 0.5])
+    midpoints = (coordinates[:-1] + coordinates[1:]) / 2
+    return np.concatenate(
+        (
+            [coordinates[0] - (midpoints[0] - coordinates[0])],
+            midpoints,
+            [coordinates[-1] + (coordinates[-1] - midpoints[-1])],
+        )
+    )
+
+
 def _map_to_grid(map_data):
     """Convert [x, y, value] records to a (ny, nx) grid, row 0 = lowest y."""
     x, y, z = map_data[:, 0], map_data[:, 1], map_data[:, -1]
@@ -413,7 +466,7 @@ def plot_split_map(
     """
     Square map split along the diagonal: the bottom-left triangle shows
     map_lower and the top-right triangle shows map_upper. Both use the same
-    colour map and colour scale. Maps must be 2D (XY or RZ) with equal grid size.
+    colour map and colour scale. Maps must be 2D (XY or RZ) with matching grids.
     """
     for m in (map_lower, map_upper):
         if m is None or len(m) == 0 or m.ndim != 2 or m.shape[1] < 3:
@@ -427,6 +480,18 @@ def plot_split_map(
             title,
             f" : ⚠️ Grid sizes differ ({grid_lower.shape} vs {grid_upper.shape}); skipping",
         )
+        return None
+
+    x_lower = np.unique(map_lower[:, 0])
+    x_upper = np.unique(map_upper[:, 0])
+    if not np.array_equal(x_lower, x_upper):
+        print(title, " : ⚠️ X coordinates differ; skipping split map")
+        return None
+
+    y_lower = np.unique(map_lower[:, 1])
+    y_upper = np.unique(map_upper[:, 1])
+    if not np.array_equal(y_lower, y_upper):
+        print(title, " : ⚠️ Y coordinates differ; skipping split map")
         return None
 
     ny, nx = grid_lower.shape
@@ -447,20 +512,23 @@ def plot_split_map(
 
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111)
-    im = ax.imshow(
+    x_edges = _pixel_edges(x_lower)
+    y_edges = _pixel_edges(y_lower)
+    im = ax.pcolormesh(
+        x_edges,
+        y_edges,
         combined,
-        origin="upper",
         cmap=cmap,
-        aspect="equal",
         vmin=vmin,
         vmax=vmax,
-        extent=(-0.5, nx - 0.5, ny - 0.5, -0.5),
     )
+    ax.invert_yaxis()
+    ax.set_box_aspect(ny / nx)
     plt.colorbar(im, ax=ax, label=label)
     # White gap along the top-left to bottom-right diagonal separating the triangles
     ax.plot(
-        [-0.5, nx - 0.5],
-        [-0.5, ny - 0.5],
+        [x_edges[0], x_edges[-1]],
+        [y_edges[0], y_edges[-1]],
         color="white",
         linewidth=20,
         solid_capstyle="butt",
@@ -490,9 +558,10 @@ def plot_split_map(
         va="top",
         **label_style,
     )
-    ax.set_xlabel("Pixel (X / R index)")
-    ax.set_ylabel("Pixel (Y / Z index)")
+    ax.set_xlabel("X / R (µm)")
+    ax.set_ylabel("Y / Z (µm)")
     ax.set_title(title)
+    _set_map_tick_spacing(ax)
     plt.tight_layout()
     return fig
 
@@ -610,3 +679,182 @@ def build_intensity_map(dfsubset):
     # Convert records to numpy array and return
     map_data = np.array(records)
     return map_data, coord_type
+
+
+def extract_cross_section_at_y(map_data, y_value, n_pixels=4):
+    """
+    Average the nearest Y pixels at each X to create a cross-section.
+
+    Parameters:
+        map_data (np.array): Array of [x, y, value] records (2D positional data only)
+        y_value (float): The Y coordinate around which to select pixels
+        n_pixels (int): Number of nearest Y pixels to average at each X
+
+    Returns:
+        np.array: Array of [x, mean_value, standard_error] rows, sorted by x
+        bool: True if data was found, False otherwise
+    """
+    if (
+        map_data is None
+        or len(map_data) == 0
+        or map_data.ndim != 2
+        or map_data.shape[1] < 3
+    ):
+        return np.array([]), False
+    if n_pixels < 1:
+        raise ValueError("n_pixels must be at least 1")
+
+    cross_section = []
+    for x_value in np.unique(map_data[:, 0]):
+        x_mask = map_data[:, 0] == x_value
+        x_data = map_data[x_mask]
+        nearest = np.argsort(np.abs(x_data[:, 1] - y_value), kind="stable")[:n_pixels]
+        values = x_data[nearest, 2]
+        finite_values = values[np.isfinite(values)]
+        mean_value = np.mean(finite_values) if len(finite_values) else np.nan
+        standard_error = (
+            np.std(finite_values, ddof=1) / np.sqrt(len(finite_values))
+            if len(finite_values) > 1
+            else np.nan
+        )
+        cross_section.append([x_value, mean_value, standard_error])
+
+    return np.asarray(cross_section), True
+
+
+def plot_cross_section(
+    map_data,
+    y_value=10,
+    title="Cross-section",
+    label="Ratio",
+    n_pixels=4,
+    ylim=(0, 2.8),
+):
+    """
+    Plot a cross-section averaging the nearest Y pixels at each X.
+
+    Parameters:
+        map_data (np.array): Array of [x, y, value] records (2D positional data only)
+        y_value (float): The Y coordinate around which to select pixels
+        title (str): Plot title
+        label (str): Y-axis label
+        n_pixels (int): Number of nearest Y pixels to average at each X
+        ylim (tuple | None): Y-axis limits; None autoscales
+
+    Returns:
+        fig: Matplotlib figure object, or None if no data found
+    """
+    cross_data, found = extract_cross_section_at_y(map_data, y_value, n_pixels)
+
+    if not found or len(cross_data) == 0:
+        print(f"{title}: ⚠️ No data found at Y={y_value}")
+        return None
+
+    x = cross_data[:, 0]
+    z = cross_data[:, 1]
+    standard_error = cross_data[:, 2]
+
+    # Remove NaNs
+    valid = ~np.isnan(z)
+    x, z, standard_error = x[valid], z[valid], standard_error[valid]
+
+    if len(z) == 0:
+        print(f"{title}: ⚠️ No valid values in cross-section")
+        return None
+
+    fig = plt.figure(figsize=(8, 8))
+    ax = fig.add_subplot(111)
+
+    ax.errorbar(
+        x,
+        z,
+        yerr=standard_error,
+        marker="o",
+        color="black",
+        ecolor="black",
+        capsize=3,
+    )
+    ax.set_xlabel("X", fontsize=plt.rcParams["axes.labelsize"])
+    ax.set_ylabel(label, fontsize=plt.rcParams["axes.labelsize"])
+    ax.tick_params(axis="x", labelsize=plt.rcParams["xtick.labelsize"])
+    ax.tick_params(axis="y", labelsize=plt.rcParams["ytick.labelsize"])
+    x_edges = _pixel_edges(np.unique(map_data[:, 0]))
+    ax.set_xlim(x_edges[0], x_edges[-1])
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    ax.set_box_aspect(1)
+    if title:
+        ax.set_title(
+            f"{title}\nMean of {n_pixels} nearest Y pixels\nto {y_value:.1f} µm"
+        )
+
+    plt.tight_layout()
+    return fig
+
+
+def plot_cross_section_comparison(
+    maps,
+    y_value=10,
+    title="",
+    label="Ratio",
+    n_pixels=4,
+    ylim=None,
+):
+    """
+    Plot cross-sections of several maps on one axis with a legend.
+
+    Parameters:
+        maps (list): (name, map_data, colour) tuples; map_data is [x, y, value] records
+        y_value (float): The Y coordinate around which to select pixels
+        title (str): Plot title; omitted when empty
+        label (str): Y-axis label
+        n_pixels (int): Number of nearest Y pixels to average at each X
+        ylim (tuple | None): Y-axis limits; None autoscales
+
+    Returns:
+        fig: Matplotlib figure object, or None if no data found
+    """
+    fig = plt.figure(figsize=(8, 8))
+    ax = fig.add_subplot(111)
+    x_values = []
+
+    for name, map_data, colour in maps:
+        cross_data, found = extract_cross_section_at_y(map_data, y_value, n_pixels)
+        if not found or len(cross_data) == 0:
+            continue
+        valid = ~np.isnan(cross_data[:, 1])
+        if not valid.any():
+            continue
+        x, z, standard_error = cross_data[valid].T
+        x_values.append(np.unique(map_data[:, 0]))
+        ax.errorbar(
+            x,
+            z,
+            yerr=standard_error,
+            marker="o",
+            color=colour,
+            ecolor=colour,
+            capsize=3,
+            label=name,
+        )
+
+    if not x_values:
+        plt.close(fig)
+        print(f"{title}: ⚠️ No valid values in cross-section at Y={y_value}")
+        return None
+
+    ax.set_xlabel("X", fontsize=plt.rcParams["axes.labelsize"])
+    ax.set_ylabel(label, fontsize=plt.rcParams["axes.labelsize"])
+    ax.tick_params(axis="x", labelsize=plt.rcParams["xtick.labelsize"])
+    ax.tick_params(axis="y", labelsize=plt.rcParams["ytick.labelsize"])
+    x_edges = _pixel_edges(np.unique(np.concatenate(x_values)))
+    ax.set_xlim(x_edges[0], x_edges[-1])
+    if ylim is not None:
+        ax.set_ylim(*ylim)
+    ax.set_box_aspect(1)
+    ax.legend(fontsize=plt.rcParams["legend.fontsize"])
+    if title:
+        ax.set_title(title)
+
+    plt.tight_layout()
+    return fig

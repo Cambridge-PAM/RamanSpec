@@ -180,24 +180,74 @@ cd RamanSpec
 conda env create -f environment.yml
 conda activate ramanspec-env
 ```
+
 ---
 
-## Full analysis
+## Restructured Two-Step Workflow (Recommended)
+
+The analysis can now be run in two separate steps:
+
+### Step 1: Processing & Peak Fitting (output CSVs)
+```bash
+python scripts/run_analysis.py --step1 config/config-publication.yaml
+```
+
+This:
+1. Loads raw data
+2. Applies processing pipeline (baseline, normalization, smoothing)
+3. Fits peaks to each range
+4. Computes peak ratios
+5. **Outputs CSV files** to `csv_output/<config_name>/<TIMESTAMP>/`
+
+### Step 2: Plotting & Maps (read CSVs, generate plots)
+```bash
+python scripts/run_analysis.py --step2 csv_output/config-publication/<TIMESTAMP>
+```
+
+This:
+1. Loads CSV files from Step 1
+2. Applies plotting configuration
+3. Generates spectra plots, peak intensity plots, ratio plots
+4. Generates maps (ratio maps, peak parameter maps, intensity maps)
+5. **Outputs plots** to `<csv_folder>/plots/`
+
+### Benefits of Two-Step Workflow
+
+✅ **Reuse processed data** - Run plotting multiple times without refitting peaks  
+✅ **Faster iteration** - Skip expensive peak fitting when tweaking plots  
+✅ **Data export** - CSV files available for custom analysis  
+✅ **Flexible timing** - Process data now, plot later  
+✅ **Custom plotting configs** - Different plot styles without reprocessing
+
+### Example: Iterate on Plotting
+
+```bash
+# Once: heavy processing
+python scripts/run_analysis.py --step1 config/config-publication.yaml
+CSV_DIR="csv_output/config-publication/20231215_143022"
+
+# Many times: quick plotting with different settings
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v1.yaml
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v2.yaml
+python scripts/run_analysis.py --step2 $CSV_DIR config/plotting-v3.yaml
+```
+
+See **[WORKFLOW_QUICK_START.md](WORKFLOW_QUICK_START.md)** for more examples.
+
+---
+
+## Full Pipeline (Backward Compatible)
 
 ```bash
 python scripts/run_analysis.py
 ```
 
-This will:
+This runs Step 1 and Step 2 automatically in sequence (original behavior).
 
-1. Load data
-2. Plot raw spectra
-3. Apply processing pipeline
-4. Plot processed spectra
-5. Fit peaks (with residuals)
-6. Extract peak parameters
-7. Compute ratios
-8. Save all outputs
+Equivalent to:
+```bash
+python scripts/run_analysis.py --full config/config-publication.yaml
+```
 
 ---
 
@@ -240,6 +290,59 @@ ratios:
 Outputs include:
 - Table of ratios
 - Comparison plots
+
+## Positional entrance/exit maps
+
+Set `analysistype: 'positional_entexit'` and define the entrance/exit sample
+pairs in `entexit_pairs`. For example:
+
+```yaml
+analysistype: 'positional_entexit'
+entexit_pairs:
+  - ['TEP_Ent', 'TEP_Exit']
+  - ['MEP_Ent', 'MEP_Exit']
+```
+
+The split maps label the two halves `Ent` and `Exit`, while retaining the
+configured sample names in output data and filenames. Ratio and peak-area maps
+also produce separate entrance and exit cross-section plots. At each X, the
+cross-sections average the values of the four pixels whose Y coordinates are
+closest to **Y = 10 µm** and **Y = 0 µm**, respectively. If edge cropping
+removes Y = 0, the Y = 0 cross-section uses the nearest remaining pixels.
+The plots use **X** on the horizontal axis and the map
+value (for example, `Ratio`) on the vertical axis, with no value-based point
+coloring or colorbar. Error bars show the standard error of the mean across the
+selected pixels at each X. All cross-sections use vertical limits of 0–2.8,
+including peak-area plots; values outside this range are not visible.
+
+The split maps, difference maps and square cross-section plots use the same
+physical X-coordinate scale in µm. Split maps also use physical Y coordinates
+in µm and require matching entrance and exit X and Y coordinates. X and Y
+map ticks use the same interval in µm. Cross-section output filenames include
+`_xsect_y10_` or `_xsect_y0_` followed by `ent` or `exit`.
+Configure the pairs and ratios in `config/config-publication.yaml` for the
+publication analysis workflow.
+
+### Processing and interpretation
+
+Each map pixel is processed independently. Depending on the `processing`
+settings, the pipeline crops map edges, corrects the baseline, normalizes each
+spectrum, and optionally smooths it before fitting Voigt peaks in the
+configured peak ranges. Peak-area ratios are calculated per pixel from the
+fitted peak areas.
+
+The raw spectrum's integrated intensity is checked against
+`peaks.intensity_threshold`. A ratio is recorded as zero if the signal is
+below this threshold, either peak is not matched within `peaks.tolerance`, the
+denominator is zero or non-finite, or the ratio magnitude exceeds 100. Treat
+these zeros as invalid/missing measurements, not as measured zero ratios.
+
+Split maps show the entrance in the bottom-left and exit in the top-right,
+using a shared color scale. Difference maps show Exit − Ent on a symmetric
+scale centered at zero, using pixels present in both maps. The maps are
+compared by grid position and assume matching grids; they are not registered
+or statistically compared. `positional_entexit` requires 2D spatial data, not
+line scans.
 
 # 👤 Author
 
